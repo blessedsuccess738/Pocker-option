@@ -14,8 +14,16 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 
 const ConnectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, isConnected } = useUserStore();
-  if (!isAuthenticated) return <Navigate to="/" replace />;
-  if (!isConnected) return <Navigate to="/connect" replace />;
+  
+  if (!isAuthenticated) {
+    return <Navigate to="/" replace />;
+  }
+  
+  if (!isConnected) {
+    // Force redirect to connect page if not connected
+    return <Navigate to="/connect" replace />;
+  }
+  
   return <>{children}</>;
 };
 

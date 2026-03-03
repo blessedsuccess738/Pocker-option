@@ -15,11 +15,12 @@ interface UserState {
   connectPocketOption: (token: string, balance: number, type: AccountType) => void;
   logout: () => void;
   updateBalance: (amount: number) => void;
+  checkConnection: () => Promise<boolean>;
 }
 
 export const useUserStore = create<UserState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       isAuthenticated: false,
       isConnected: false,
       userId: null,
@@ -39,6 +40,12 @@ export const useUserStore = create<UserState>()(
         balance: 0 
       }),
       updateBalance: (amount) => set((state) => ({ balance: state.balance + amount })),
+      checkConnection: async () => {
+        // Simulate server verification delay
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        // Return current connection state
+        return get().isConnected;
+      },
     }),
     {
       name: 'mr-success-storage',

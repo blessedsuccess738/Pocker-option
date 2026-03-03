@@ -6,23 +6,31 @@ import { Card } from '../components/Card';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Wallet, 
-  Settings, 
   History, 
   TrendingUp, 
   TrendingDown, 
   Zap, 
   Activity,
-  LogOut
+  LogOut,
+  AlertTriangle,
+  Clock,
+  Briefcase
 } from 'lucide-react';
 import { formatCurrency, cn } from '../utils';
 import { useNavigate } from 'react-router-dom';
 
-const TIMEFRAMES = ['3s', '5s', '10s', '1m', '5m', '15m', '30m', '1h'];
-const PAIRS = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'BTC/USD', 'ETH/USD'];
+const TIMEFRAMES = ['3s', '5s', '10s', '15s', '30s', '1m', '2m', '5m', '15m', '30m', '1h', '4h'];
+const PAIRS = [
+  'EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CAD', 
+  'EUR/GBP', 'EUR/JPY', 'GBP/JPY', 'NZD/USD', 'USD/CHF',
+  'BTC/USD', 'ETH/USD', 'XRP/USD', 'LTC/USD', 'SOL/USD',
+  'AAPL', 'TSLA', 'GOOGL', 'AMZN', 'MSFT', 'NVDA',
+  'GOLD', 'SILVER', 'OIL', 'NATGAS'
+];
 
 export const Dashboard = () => {
   const navigate = useNavigate();
-  const { balance, accountType, logout, updateBalance } = useUserStore();
+  const { balance, accountType, logout, updateBalance, isConnected, checkConnection } = useUserStore();
   const { autoTrade, toggleAutoTrade } = useSettingsStore();
   
   const [selectedPair, setSelectedPair] = useState('EUR/USD');
@@ -31,9 +39,21 @@ export const Dashboard = () => {
   const [signal, setSignal] = useState<'BUY' | 'SELL' | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [profit, setProfit] = useState(0);
+  const [lastTradeResult, setLastTradeResult] = useState<'WIN' | 'LOSS' | null>(null);
+  const [isCheckingConnection, setIsCheckingConnection] = useState(true);
 
   // Animation for balance
-  const [displayBalance, setDisplayBalance] = useState(0);
+  const [displayBalance, setDisplayBalance] = useState(balance);
+
+  useEffect(() => {
+    const verify = async () => {
+      if (isConnected) {
+        await checkConnection();
+      }
+      setIsCheckingConnection(false);
+    };
+    verify();
+  }, [isConnected, checkConnection]);
 
   useEffect(() => {
     const diff = balance - displayBalance;
@@ -52,6 +72,14 @@ export const Dashboard = () => {
     }, 20);
     return () => clearInterval(interval);
   }, [balance]);
+
+  // Reset trade result animation after a delay
+  useEffect(() => {
+    if (lastTradeResult) {
+      const timer = setTimeout(() => setLastTradeResult(null), 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [lastTradeResult]);
 
   const handleSignal = () => {
     setIsAnalyzing(true);
@@ -75,9 +103,11 @@ export const Dashboard = () => {
           if (win) {
             updateBalance(amount * 0.85); // 85% payout
             setProfit(p => p + amount * 0.85);
+            setLastTradeResult('WIN');
           } else {
             updateBalance(-amount);
             setProfit(p => p - amount);
+            setLastTradeResult('LOSS');
           }
         }, 2000);
       }
@@ -88,6 +118,33 @@ export const Dashboard = () => {
     logout();
     navigate('/');
   };
+
+  if (isCheckingConnection) {
+    return (
+      <div className="min-h-screen bg-black flex flex-col items-center justify-center p-6 space-y-4">
+        <div className="w-16 h-16 border-4 border-emerald-500/30 border-t-emerald-500 rounded-full animate-spin" />
+        <div className="text-center">
+          <h2 className="text-xl font-bold text-white">Syncing with Broker...</h2>
+          <p className="text-sm text-slate-400">Verifying secure connection to Pocket Option</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isConnected) {
+    return (
+      <div className="min-h-screen bg-black flex items-center justify-center p-6">
+        <Card className="text-center border-red-500/50 bg-red-950/20">
+          <AlertTriangle className="w-16 h-16 text-red-500 mx-auto mb-4 animate-pulse" />
+          <h2 className="text-2xl font-bold text-white mb-2">Connection Lost</h2>
+          <p className="text-slate-400 mb-6">You must be connected to Pocket Option to receive signals.</p>
+          <Button onClick={() => navigate('/connect')} fullWidth variant="danger">
+            Reconnect Now
+          </Button>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-black text-white pb-24 relative overflow-hidden">
@@ -105,9 +162,29 @@ export const Dashboard = () => {
           </div>
           <div>
             <p className="text-xs text-slate-400 font-medium">{accountType} ACCOUNT</p>
-            <h2 className="text-xl font-bold font-mono tracking-tight">
-              {formatCurrency(displayBalance)}
-            </h2>
+            <div className="relative">
+              <h2 className={cn(
+                "text-xl font-bold font-mono tracking-tight transition-colors duration-300",
+                lastTradeResult === 'WIN' ? "text-emerald-400" : lastTradeResult === 'LOSS' ? "text-red-400" : "text-white"
+              )}>
+                {formatCurrency(displayBalance)}
+              </h2>
+              <AnimatePresence>
+                {lastTradeResult && (
+                  <motion.span
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: -20 }}
+                    exit={{ opacity: 0 }}
+                    className={cn(
+                      "absolute -right-12 top-0 text-xs font-bold",
+                      lastTradeResult === 'WIN' ? "text-emerald-500" : "text-red-500"
+                    )}
+                  >
+                    {lastTradeResult === 'WIN' ? '+$85' : '-$100'}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
         </div>
         <div className="flex gap-2">
@@ -123,28 +200,40 @@ export const Dashboard = () => {
       {/* Main Content */}
       <main className="p-4 space-y-4">
         {/* Controls */}
-        <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
-          <select 
-            value={selectedPair}
-            onChange={(e) => setSelectedPair(e.target.value)}
-            className="bg-slate-800 text-white px-4 py-2 rounded-lg border border-white/10 outline-none focus:border-emerald-500"
-          >
-            {PAIRS.map(pair => <option key={pair} value={pair}>{pair}</option>)}
-          </select>
+        <div className="space-y-3">
+          {/* Asset Selector */}
+          <div className="relative">
+            <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <select 
+              value={selectedPair}
+              onChange={(e) => setSelectedPair(e.target.value)}
+              className="w-full bg-slate-800 text-white pl-10 pr-4 py-3 rounded-xl border border-white/10 outline-none focus:border-emerald-500 appearance-none font-medium"
+            >
+              {PAIRS.map(pair => <option key={pair} value={pair}>{pair}</option>)}
+            </select>
+            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500 text-xs">▼</div>
+          </div>
           
-          <div className="flex bg-slate-800 rounded-lg p-1 border border-white/10">
-            {TIMEFRAMES.slice(0, 4).map(tf => (
-              <button
-                key={tf}
-                onClick={() => setSelectedTimeframe(tf)}
-                className={cn(
-                  "px-3 py-1 rounded-md text-xs font-medium transition-all",
-                  selectedTimeframe === tf ? "bg-emerald-500 text-white shadow-lg" : "text-slate-400 hover:text-white"
-                )}
-              >
-                {tf}
-              </button>
-            ))}
+          {/* Timeframe Selector */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+            <Clock className="w-4 h-4 text-slate-400 flex-shrink-0" />
+            <div className="flex gap-2">
+              {TIMEFRAMES.map(tf => (
+                <motion.button
+                  key={tf}
+                  onClick={() => setSelectedTimeframe(tf)}
+                  whileTap={{ scale: 0.95 }}
+                  className={cn(
+                    "px-4 py-2 rounded-lg text-xs font-bold transition-all border",
+                    selectedTimeframe === tf 
+                      ? "bg-emerald-500 border-emerald-500 text-white shadow-lg shadow-emerald-500/20" 
+                      : "bg-slate-800 border-slate-700 text-slate-400 hover:border-slate-500 hover:text-white"
+                  )}
+                >
+                  {tf}
+                </motion.button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -192,7 +281,6 @@ export const Dashboard = () => {
                 )}>
                   {signal === 'BUY' ? <TrendingUp className="w-24 h-24 mb-4" /> : <TrendingDown className="w-24 h-24 mb-4" />}
                   <h2 className="text-6xl font-black tracking-tighter">{signal}</h2>
-                  <p className="text-sm font-mono mt-2 opacity-80">CONFIDENCE: HIGH</p>
                 </div>
               </motion.div>
             )}
@@ -202,9 +290,10 @@ export const Dashboard = () => {
         {/* Stats Row */}
         <div className="grid grid-cols-2 gap-4">
           <div className="bg-slate-900/50 p-4 rounded-2xl border border-white/5">
-            <p className="text-xs text-slate-500 mb-1">SESSION PROFIT</p>
-            <p className={cn("text-xl font-mono font-bold", profit >= 0 ? "text-emerald-400" : "text-red-400")}>
-              {profit >= 0 ? '+' : ''}{formatCurrency(profit)}
+            <p className="text-xs text-slate-500 mb-1">STATUS</p>
+            <p className="text-sm font-bold text-emerald-400 flex items-center gap-2">
+              <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
+              CONNECTED
             </p>
           </div>
           <div className="bg-slate-900/50 p-4 rounded-2xl border border-white/5 flex items-center justify-between">
