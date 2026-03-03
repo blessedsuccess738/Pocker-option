@@ -14,18 +14,29 @@ import {
   LogOut,
   AlertTriangle,
   Clock,
-  Briefcase
+  Briefcase,
+  ChevronDown
 } from 'lucide-react';
 import { formatCurrency, cn } from '../utils';
 import { useNavigate } from 'react-router-dom';
+import { getAssetIcon, getPayoutPercentage } from '../assets';
 
 const TIMEFRAMES = ['3s', '5s', '10s', '15s', '30s', '1m', '2m', '5m', '15m', '30m', '1h', '4h'];
 const PAIRS = [
-  'EUR/USD', 'GBP/USD', 'USD/JPY', 'AUD/USD', 'USD/CAD', 
-  'EUR/GBP', 'EUR/JPY', 'GBP/JPY', 'NZD/USD', 'USD/CHF',
-  'BTC/USD', 'ETH/USD', 'XRP/USD', 'LTC/USD', 'SOL/USD',
-  'AAPL', 'TSLA', 'GOOGL', 'AMZN', 'MSFT', 'NVDA',
-  'GOLD', 'SILVER', 'OIL', 'NATGAS'
+  // 1. Major Forex Pairs
+  'EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'USD/CAD', 'NZD/USD',
+  
+  // 2. Minor & Cross Pairs
+  'EUR/GBP', 'EUR/JPY', 'GBP/JPY', 'AUD/JPY', 'CAD/JPY', 'EUR/AUD', 'GBP/AUD',
+  
+  // 3. OTC Pairs
+  'EUR/USD OTC', 'GBP/USD OTC', 'USD/JPY OTC', 'AUD/CAD OTC', 'NZD/CHF OTC', 'GOLD OTC',
+  
+  // 4. Cryptocurrencies
+  'BTC/USD', 'ETH/USD', 'LTC/USD', 'XRP/USD', 'SOL/USD', 'DOGE/USD',
+  
+  // Selected Stocks
+  'META'
 ];
 
 export const Dashboard = () => {
@@ -41,6 +52,7 @@ export const Dashboard = () => {
   const [profit, setProfit] = useState(0);
   const [lastTradeResult, setLastTradeResult] = useState<'WIN' | 'LOSS' | null>(null);
   const [isCheckingConnection, setIsCheckingConnection] = useState(true);
+  const [isAssetDropdownOpen, setIsAssetDropdownOpen] = useState(false);
 
   // Animation for balance
   const [displayBalance, setDisplayBalance] = useState(balance);
@@ -202,16 +214,50 @@ export const Dashboard = () => {
         {/* Controls */}
         <div className="space-y-3">
           {/* Asset Selector */}
-          <div className="relative">
-            <Briefcase className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <select 
-              value={selectedPair}
-              onChange={(e) => setSelectedPair(e.target.value)}
-              className="w-full bg-slate-800 text-white pl-10 pr-4 py-3 rounded-xl border border-white/10 outline-none focus:border-emerald-500 appearance-none font-medium"
+          <div className="relative z-50">
+            <button 
+              onClick={() => setIsAssetDropdownOpen(!isAssetDropdownOpen)}
+              className="w-full bg-slate-800 text-white px-4 py-3 rounded-xl border border-white/10 flex items-center justify-between hover:bg-slate-700 transition-colors"
             >
-              {PAIRS.map(pair => <option key={pair} value={pair}>{pair}</option>)}
-            </select>
-            <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500 text-xs">▼</div>
+              <div className="flex items-center gap-3">
+                {getAssetIcon(selectedPair)}
+                <div className="text-left">
+                  <p className="text-sm font-bold">{selectedPair}</p>
+                  <p className="text-xs text-emerald-400 font-mono">{getPayoutPercentage(selectedPair)}% Payout</p>
+                </div>
+              </div>
+              <ChevronDown className={cn("w-4 h-4 text-slate-400 transition-transform", isAssetDropdownOpen && "rotate-180")} />
+            </button>
+
+            <AnimatePresence>
+              {isAssetDropdownOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  className="absolute top-full left-0 right-0 mt-2 bg-slate-900 border border-white/10 rounded-xl shadow-2xl max-h-[300px] overflow-y-auto no-scrollbar"
+                >
+                  {PAIRS.map(pair => (
+                    <button
+                      key={pair}
+                      onClick={() => {
+                        setSelectedPair(pair);
+                        setIsAssetDropdownOpen(false);
+                      }}
+                      className="w-full px-4 py-3 flex items-center justify-between hover:bg-slate-800 transition-colors border-b border-white/5 last:border-0"
+                    >
+                      <div className="flex items-center gap-3">
+                        {getAssetIcon(pair)}
+                        <span className="text-sm font-medium text-white">{pair}</span>
+                      </div>
+                      <span className="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded">
+                        {getPayoutPercentage(pair)}%
+                      </span>
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
           
           {/* Timeframe Selector */}
@@ -239,13 +285,13 @@ export const Dashboard = () => {
 
         {/* Chart */}
         <Card className="p-0 overflow-hidden border-white/5 bg-slate-900/50 h-[350px] relative">
-          <div className="absolute top-4 left-4 z-10 flex items-center gap-2">
-            <span className="text-xs font-bold bg-slate-800 px-2 py-1 rounded text-slate-300">{selectedPair}</span>
-            <span className="text-xs font-mono text-emerald-400 flex items-center gap-1">
-              <Activity className="w-3 h-3" /> Live
+          <div className="absolute top-4 left-4 z-10 flex items-center gap-2 pointer-events-none">
+            <span className="text-xs font-bold bg-slate-800/80 backdrop-blur px-2 py-1 rounded text-slate-300">{selectedPair}</span>
+            <span className="text-xs font-mono text-emerald-400 flex items-center gap-1 bg-slate-800/80 backdrop-blur px-2 py-1 rounded">
+              <Activity className="w-3 h-3" /> Live Feed
             </span>
           </div>
-          <TradingChart />
+          <TradingChart pair={selectedPair} />
           
           {/* Signal Overlay */}
           <AnimatePresence>
@@ -316,6 +362,70 @@ export const Dashboard = () => {
               )} />
             </button>
           </div>
+        </div>
+
+        {/* DX & Chat Section */}
+        <div className="grid grid-cols-1 gap-4">
+          <Card className="bg-slate-900/50 border-white/5 p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <Activity className="w-4 h-4 text-blue-500" />
+                Market DX
+              </h3>
+              <span className="text-xs text-slate-500">Live Sentiment</span>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-emerald-400">Buyers 68%</span>
+                  <span className="text-red-400">Sellers 32%</span>
+                </div>
+                <div className="h-2 bg-slate-800 rounded-full overflow-hidden flex">
+                  <div className="w-[68%] bg-emerald-500" />
+                  <div className="w-[32%] bg-red-500" />
+                </div>
+              </div>
+              <div className="flex justify-between text-xs text-slate-400">
+                <span>Vol: High</span>
+                <span>Trend: Bullish</span>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="bg-slate-900/50 border-white/5 p-4 h-[200px] flex flex-col">
+            <div className="flex items-center justify-between mb-3 border-b border-white/5 pb-2">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <div className="w-2 h-2 bg-green-500 rounded-full" />
+                Traders Chat
+              </h3>
+              <span className="text-xs text-slate-500">1,240 Online</span>
+            </div>
+            <div className="flex-1 overflow-y-auto space-y-2 text-xs no-scrollbar">
+              <div className="flex gap-2">
+                <span className="font-bold text-blue-400">Alex_T:</span>
+                <span className="text-slate-300">EURUSD flying! 🚀</span>
+              </div>
+              <div className="flex gap-2">
+                <span className="font-bold text-emerald-400">ProTrader:</span>
+                <span className="text-slate-300">Support held at 1.0850</span>
+              </div>
+              <div className="flex gap-2">
+                <span className="font-bold text-purple-400">Sarah99:</span>
+                <span className="text-slate-300">Just hit TP on Gold ✅</span>
+              </div>
+              <div className="flex gap-2">
+                <span className="font-bold text-orange-400">Mike_D:</span>
+                <span className="text-slate-300">Waiting for pullback...</span>
+              </div>
+            </div>
+            <div className="mt-2 pt-2 border-t border-white/5">
+              <input 
+                type="text" 
+                placeholder="Type a message..." 
+                className="w-full bg-slate-800 text-white text-xs px-3 py-2 rounded-lg outline-none focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
+          </Card>
         </div>
 
         {/* Main Action Button */}

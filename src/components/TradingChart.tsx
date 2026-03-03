@@ -1,58 +1,55 @@
-import React, { useEffect, useState } from 'react';
-import { Area, AreaChart, ResponsiveContainer, YAxis, Tooltip } from 'recharts';
-import { generateRandomData } from '../utils';
+import React, { useEffect, useRef } from 'react';
 
-export const TradingChart = () => {
-  const [data, setData] = useState(generateRandomData(50));
+declare global {
+  interface Window {
+    TradingView: any;
+  }
+}
+
+interface TradingChartProps {
+  pair: string;
+}
+
+export const TradingChart = ({ pair }: TradingChartProps) => {
+  const container = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setData(prev => {
-        const lastPrice = prev[prev.length - 1].price;
-        const newPrice = lastPrice + (Math.random() - 0.5) * 2;
-        const newPoint = {
-          time: prev.length,
-          price: newPrice,
-          open: newPrice - Math.random(),
-          close: newPrice + Math.random(),
-          high: newPrice + Math.random() + 0.5,
-          low: newPrice - Math.random() - 0.5,
-        };
-        return [...prev.slice(1), newPoint];
-      });
-    }, 1000);
-    return () => clearInterval(interval);
-  }, []);
+    const script = document.createElement("script");
+    script.src = "https://s3.tradingview.com/tv.js";
+    script.async = true;
+    script.onload = () => {
+      if (container.current && window.TradingView) {
+        new window.TradingView.widget({
+          autosize: true,
+          symbol: pair.replace('/', ''),
+          interval: "1",
+          timezone: "Etc/UTC",
+          theme: "dark",
+          style: "1",
+          locale: "en",
+          toolbar_bg: "#f1f3f6",
+          enable_publishing: false,
+          hide_top_toolbar: true,
+          hide_legend: true,
+          save_image: false,
+          container_id: container.current.id,
+          backgroundColor: "rgba(15, 23, 42, 0)",
+          gridColor: "rgba(255, 255, 255, 0.05)",
+        });
+      }
+    };
+    document.head.appendChild(script);
+
+    return () => {
+      if (script.parentNode) {
+        script.parentNode.removeChild(script);
+      }
+    };
+  }, [pair]);
 
   return (
-    <div className="h-[300px] w-full">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data}>
-          <defs>
-            <linearGradient id="colorPrice" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
-              <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-            </linearGradient>
-          </defs>
-          <Tooltip 
-            contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', color: '#fff' }}
-            itemStyle={{ color: '#10b981' }}
-          />
-          <YAxis 
-            domain={['auto', 'auto']} 
-            hide 
-          />
-          <Area 
-            type="monotone" 
-            dataKey="price" 
-            stroke="#10b981" 
-            strokeWidth={2}
-            fillOpacity={1} 
-            fill="url(#colorPrice)" 
-            isAnimationActive={false}
-          />
-        </AreaChart>
-      </ResponsiveContainer>
+    <div className="h-[350px] w-full relative">
+      <div id={`tradingview_${Math.random().toString(36).substring(7)}`} ref={container} className="h-full w-full" />
     </div>
   );
 };
