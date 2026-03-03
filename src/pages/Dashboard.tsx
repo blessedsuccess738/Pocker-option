@@ -429,7 +429,16 @@ export const Dashboard = () => {
         </div>
 
         {/* Main Action Button */}
-        <div className="fixed bottom-6 left-4 right-4 z-40">
+        <div className="fixed bottom-6 left-4 right-4 z-40 space-y-3">
+          <a 
+            href="https://t.me/your_channel" 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="w-full py-3 bg-blue-500 hover:bg-blue-400 rounded-xl flex items-center justify-center gap-2 text-sm font-bold shadow-lg shadow-blue-500/20 transition-colors"
+          >
+            <Send className="w-4 h-4" /> Join VIP Telegram Channel
+          </a>
+          
           <Button 
             onClick={handleSignal}
             disabled={isAnalyzing}

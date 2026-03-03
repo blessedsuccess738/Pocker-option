@@ -4,6 +4,7 @@ import { Signup } from './pages/Signup';
 import { Connect } from './pages/Connect';
 import { Dashboard } from './pages/Dashboard';
 import { Admin } from './pages/Admin';
+import { Deposit } from './pages/Deposit';
 import { useUserStore } from './store';
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -49,6 +50,14 @@ export default function App() {
           } 
         />
         <Route path="/admin" element={<Admin />} />
+        <Route 
+          path="/deposit" 
+          element={
+            <ConnectedRoute>
+              <Deposit />
+            </ConnectedRoute>
+          } 
+        />
       </Routes>
     </BrowserRouter>
   );
